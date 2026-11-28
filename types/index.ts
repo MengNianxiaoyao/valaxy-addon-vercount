@@ -2,6 +2,11 @@ export interface VercountOptions {
   api?: string
   baseUrl?: string
   placeholder?: string | number
+  /**
+   * @en Count online visitors via WebRTC. Loads PeerJS on demand, disabled by default.
+   * @zh 是否统计在线人数（WebRTC），按需加载 PeerJS，默认关闭
+   */
+  online?: boolean
 }
 
 export interface Page {

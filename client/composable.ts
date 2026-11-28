@@ -1,35 +1,38 @@
-import { onMounted, onUnmounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { onMounted, onUnmounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { isClient } from '@vueuse/core'
 import type { Page, Site } from '../types'
-import { Oneline } from '../helpers/oneline'
+import type { Oneline } from '../helpers/oneline'
 import { useAddonVercountConfig } from './options'
 
 export function useAddonVercount() {
   const vercountOptions = useAddonVercountConfig()
-  const { placeholder, api, baseUrl } = vercountOptions.value
+  const { placeholder, api, baseUrl, online } = vercountOptions.value
 
   const page = ref<Page>({ pv: placeholder, uv: placeholder, online: placeholder })
   const site = ref<Site>({ pv: placeholder, uv: placeholder, online: placeholder })
 
-  let pageOnelineInstance: Oneline
-  let siteOnelineInstance: Oneline
-
   if (!isClient)
     return { page, site }
 
-  const router = useRouter()
+  const route = useRoute()
 
   const defaultUrl = 'https://events.vercount.one/api/v2/log?jsonpCallback=VisitorCountCallback'
   const cnUrl = 'https://cn.vercount.one/api/v2/log?jsonpCallback=VisitorCountCallback'
 
   const url = api === 'cn' ? cnUrl : api || defaultUrl
 
-  const fetchVisitorCount = (href: string) => {
+  let pageOnelineInstance: Oneline | undefined
+  let siteOnelineInstance: Oneline | undefined
+  let disposed = false
+
+  const pageUrl = () => (baseUrl ?? window.location.origin) + route.fullPath
+
+  const fetchVisitorCount = () => {
     fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json'},
-      body: JSON.stringify({ url: href }),
+      body: JSON.stringify({ url: pageUrl() }),
     })
       .then((response) => {
         if (!response.ok)
@@ -49,39 +52,46 @@ export function useAddonVercount() {
       })
   }
 
-  const setupOnelineListener = (href: string) => {
+  const removeOnelineListener = () => {
+    pageOnelineInstance?.destroy()
+    siteOnelineInstance?.destroy()
+    pageOnelineInstance = undefined
+    siteOnelineInstance = undefined
+  }
+
+  // PeerJS 只在开启 online 时才按需加载，不进入主 chunk
+  const setupOnelineListener = async (href: string) => {
+    const { Oneline } = await import('../helpers/oneline')
+
+    if (disposed)
+      return
+
+    removeOnelineListener()
+
     pageOnelineInstance = new Oneline(href)
     pageOnelineInstance.on('OnelineUpdate', (e) => {
       page.value.online = e.detail.count
     })
 
-    siteOnelineInstance = new Oneline(baseUrl!)
+    siteOnelineInstance = new Oneline(baseUrl ?? window.location.origin)
     siteOnelineInstance.on('OnelineUpdate', (e) => {
       site.value.online = e.detail.count
     })
   }
 
-  const removeOnelineListener = () => {
-    pageOnelineInstance?.destroy()
-    siteOnelineInstance?.destroy()
+  const handleVisitorCountAndListener = () => {
+    fetchVisitorCount()
+
+    if (online)
+      void setupOnelineListener(pageUrl())
   }
 
-  const handleVisitorCountAndListener = (href: string) => {
-    fetchVisitorCount(href)
-    setupOnelineListener(href)
-  }
+  onMounted(handleVisitorCountAndListener)
 
-  router.beforeEach((to) => {
-    const completeUrl = baseUrl + to.fullPath
-    handleVisitorCountAndListener(completeUrl)
-  })
-
-  onMounted(() => {
-    const currentUrl = window.location.href
-    handleVisitorCountAndListener(currentUrl)
-  })
+  watch(() => route.fullPath, handleVisitorCountAndListener)
 
   onUnmounted(() => {
+    disposed = true
     removeOnelineListener()
   })
 

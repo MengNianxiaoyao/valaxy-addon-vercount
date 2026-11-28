@@ -60,6 +60,7 @@ const { page, site } = useAddonVercount()
 | api | `string` | --- | 填入 'cn' 为中国访问优化版本，填入其他为自定义 API |
 | baseUrl | `string` | --- | 获取当前网页的源，默认自动获取 `window.location.origin` |
 | placeholder | `string` \| `number` \| `null` | `'-'` | 获取访问量时的占位符 |
+| online | `boolean` | `false` | 是否统计 `page.online` / `site.online`（WebRTC），开启后才会按需加载 PeerJS |
 
 ### 致谢
 

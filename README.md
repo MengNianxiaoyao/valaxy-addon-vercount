@@ -58,6 +58,7 @@ const { page, site } = useAddonVercount()
 | api | `string` | --- | Fill in 'cn' for the China optimized version, or other values for custom API |
 | baseUrl | `string` | --- | Gets the source of the current page, default is automatically `window.location.origin` |
 | placeholder | `string` \| `number` \| `null` | `'-'` | Placeholder for visit count |
+| online | `boolean` | `false` | Count `page.online` / `site.online` via WebRTC; PeerJS is loaded only when enabled |
 
 ## Thanks
 
